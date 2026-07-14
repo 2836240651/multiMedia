@@ -32,6 +32,10 @@
               <el-icon><Upload /></el-icon>
               <span>发布中心</span>
             </el-menu-item>
+            <el-menu-item index="/content-works">
+              <el-icon><DataBoard /></el-icon>
+              <span>作品中心</span>
+            </el-menu-item>
             <el-menu-item index="/about">
               <el-icon><DataAnalysis /></el-icon>
               <span>关于</span>
@@ -62,7 +66,7 @@
 import { ref, computed } from 'vue'
 import { useRoute } from 'vue-router'
 import {
-  HomeFilled, User, DataAnalysis,
+  HomeFilled, User, DataAnalysis, DataBoard,
   Fold, Picture, Upload
 } from '@element-plus/icons-vue'
 
