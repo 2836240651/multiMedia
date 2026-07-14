@@ -40,6 +40,14 @@ def _dig(d: Any, *paths: str) -> Any:
     return None
 
 
+def _first_non_none(*values: Any) -> Any:
+    """Return the first value that is not None (0 / False / '' are kept)."""
+    for v in values:
+        if v is not None:
+            return v
+    return None
+
+
 def _as_int(v: Any) -> int | None:
     if v is None or v == "":
         return None
@@ -126,11 +134,36 @@ def map_douyin_item(raw: dict) -> dict | None:
     if item_id is None:
         return None
     stats = raw.get("statistics") if isinstance(raw.get("statistics"), dict) else {}
-    play = _as_int(_dig(raw, "statistics.play_count", "play_count", "view_count") or stats.get("play_count"))
-    like = _as_int(_dig(raw, "statistics.digg_count", "digg_count", "like_count") or stats.get("digg_count"))
-    comment = _as_int(_dig(raw, "statistics.comment_count", "comment_count") or stats.get("comment_count"))
-    share = _as_int(_dig(raw, "statistics.share_count", "share_count", "forward_count") or stats.get("share_count"))
-    collect = _as_int(_dig(raw, "statistics.collect_count", "collect_count", "favorite_count") or stats.get("collect_count"))
+    play = _as_int(
+        _first_non_none(
+            _dig(raw, "statistics.play_count", "play_count", "view_count"),
+            stats.get("play_count"),
+        )
+    )
+    like = _as_int(
+        _first_non_none(
+            _dig(raw, "statistics.digg_count", "digg_count", "like_count"),
+            stats.get("digg_count"),
+        )
+    )
+    comment = _as_int(
+        _first_non_none(
+            _dig(raw, "statistics.comment_count", "comment_count"),
+            stats.get("comment_count"),
+        )
+    )
+    share = _as_int(
+        _first_non_none(
+            _dig(raw, "statistics.share_count", "share_count", "forward_count"),
+            stats.get("share_count"),
+        )
+    )
+    collect = _as_int(
+        _first_non_none(
+            _dig(raw, "statistics.collect_count", "collect_count", "favorite_count"),
+            stats.get("collect_count"),
+        )
+    )
     status_code, status_text = _status_fields(raw)
     known = {
         "play_count",

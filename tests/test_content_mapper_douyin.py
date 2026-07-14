@@ -43,6 +43,26 @@ class TestDouyinContentMapper(unittest.TestCase):
             looks_like_works_list_url("https://creator.douyin.com/static/app.js")
         )
 
+    def test_zero_metrics_preserved_from_root(self):
+        """Confirmed 0 must stay 0 (not None); unknown stays None."""
+        mapped = map_douyin_item(
+            {
+                "aweme_id": "zero-metrics-item",
+                "desc": "zero plays",
+                "play_count": 0,
+                "digg_count": 0,
+                "comment_count": 0,
+                "share_count": 0,
+                "collect_count": 0,
+            }
+        )
+        self.assertIsNotNone(mapped)
+        self.assertEqual(mapped["play_count"], 0)
+        self.assertEqual(mapped["like_count"], 0)
+        self.assertEqual(mapped["comment_count"], 0)
+        self.assertEqual(mapped["share_count"], 0)
+        self.assertEqual(mapped["collect_count"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()
