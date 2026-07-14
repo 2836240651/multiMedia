@@ -12,7 +12,7 @@ from myUtils.auth import check_cookie
 from flask import Flask, request, jsonify, Response, render_template, send_from_directory
 from werkzeug.utils import secure_filename
 from conf import BASE_DIR
-from utils.app_auth import login_required, resolve_current_user_id
+from utils.app_auth import init_auth_schema, login_required, resolve_current_user_id
 from utils.content_schema import init_content_schema
 from myUtils.douyin_content_sync import DOUYIN_TYPE, run_douyin_content_sync
 from myUtils.login import get_tencent_cookie, douyin_cookie_gen, get_ks_cookie, xiaohongshu_cookie_gen
@@ -21,6 +21,7 @@ from myUtils.postVideo import post_video_tencent, post_video_DouYin, post_video_
 active_queues = {}
 app = Flask(__name__)
 
+init_auth_schema()
 init_content_schema()
 
 #允许所有来源跨域访问
@@ -203,14 +204,16 @@ def get_all_files():
 
 
 @app.route("/getAccounts", methods=['GET'])
+@login_required
 def getAccounts():
     """快速获取所有账号信息，不进行cookie验证"""
     try:
+        owner_id = resolve_current_user_id()
         with sqlite3.connect(Path(BASE_DIR / "db" / "database.db")) as conn:
             conn.row_factory = sqlite3.Row
             cursor = conn.cursor()
             cursor.execute('''
-            SELECT * FROM user_info''')
+            SELECT * FROM user_info WHERE owner_id = ?''', (owner_id,))
             rows = cursor.fetchall()
             rows_list = [list(row) for row in rows]
 
@@ -234,11 +237,13 @@ def getAccounts():
 
 
 @app.route("/getValidAccounts",methods=['GET'])
+@login_required
 async def getValidAccounts():
+    owner_id = resolve_current_user_id()
     with sqlite3.connect(Path(BASE_DIR / "db" / "database.db")) as conn:
         cursor = conn.cursor()
         cursor.execute('''
-        SELECT * FROM user_info''')
+        SELECT * FROM user_info WHERE owner_id = ?''', (owner_id,))
         rows = cursor.fetchall()
         rows_list = [list(row) for row in rows]
         print("\n📋 当前数据表内容：")
@@ -251,8 +256,8 @@ async def getValidAccounts():
                 cursor.execute('''
                 UPDATE user_info 
                 SET status = ? 
-                WHERE id = ?
-                ''', (0,row[0]))
+                WHERE id = ? AND owner_id = ?
+                ''', (0,row[0], owner_id))
                 conn.commit()
                 print("✅ 用户状态已更新")
         for row in rows:
