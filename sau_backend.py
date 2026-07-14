@@ -1,4 +1,5 @@
 import asyncio
+import json
 import os
 import sqlite3
 import threading
@@ -11,7 +12,9 @@ from myUtils.auth import check_cookie
 from flask import Flask, request, jsonify, Response, render_template, send_from_directory
 from werkzeug.utils import secure_filename
 from conf import BASE_DIR
+from utils.app_auth import login_required, resolve_current_user_id
 from utils.content_schema import init_content_schema
+from myUtils.douyin_content_sync import DOUYIN_TYPE, run_douyin_content_sync
 from myUtils.login import get_tencent_cookie, douyin_cookie_gen, get_ks_cookie, xiaohongshu_cookie_gen
 from myUtils.postVideo import post_video_tencent, post_video_DouYin, post_video_ks, post_video_xhs
 
@@ -686,6 +689,140 @@ def download_cookie():
             "msg": f"下载Cookie文件失败: {str(e)}",
             "data": None
         }), 500
+
+
+
+@app.route("/content/sync", methods=["POST"])
+@login_required
+def content_sync():
+    data = request.get_json() or {}
+    account_id = data.get("account_id")
+    limit = int(data.get("limit") or 20)
+    limit = max(1, min(limit, 20))
+    if not account_id:
+        return jsonify({"code": 400, "msg": "account_id 必填", "data": None}), 400
+
+    owner_id = resolve_current_user_id()
+    with sqlite3.connect(Path(BASE_DIR / "db" / "database.db")) as conn:
+        conn.row_factory = sqlite3.Row
+        acc = conn.execute(
+            "SELECT * FROM user_info WHERE id=? AND owner_id=?",
+            (account_id, owner_id),
+        ).fetchone()
+        if not acc:
+            return jsonify({"code": 404, "msg": "账号不存在", "data": None}), 404
+        if int(acc["type"]) != DOUYIN_TYPE:
+            return jsonify({"code": 400, "msg": "仅支持抖音账号", "data": None}), 400
+        running = conn.execute(
+            """
+            SELECT id FROM content_sync_jobs
+            WHERE account_id=? AND status IN ('pending','running')
+            ORDER BY id DESC LIMIT 1
+            """,
+            (account_id,),
+        ).fetchone()
+        if running:
+            return jsonify({
+                "code": 409,
+                "msg": "该账号已有同步任务进行中",
+                "data": {"job_id": running["id"]},
+            }), 409
+        cur = conn.execute(
+            """
+            INSERT INTO content_sync_jobs
+            (owner_id, account_id, platform, status, requested_limit, created_at)
+            VALUES (?, ?, 'douyin', 'pending', ?, datetime('now','localtime'))
+            """,
+            (owner_id, account_id, limit),
+        )
+        job_id = cur.lastrowid
+        conn.commit()
+
+    threading.Thread(target=run_douyin_content_sync, args=(job_id,), daemon=True).start()
+    return jsonify({
+        "code": 200,
+        "msg": "同步任务已创建",
+        "data": {"job_id": job_id, "status": "pending"},
+    }), 200
+
+
+@app.route("/content/sync/<int:job_id>", methods=["GET"])
+@login_required
+def content_sync_job(job_id: int):
+    owner_id = resolve_current_user_id()
+    with sqlite3.connect(Path(BASE_DIR / "db" / "database.db")) as conn:
+        conn.row_factory = sqlite3.Row
+        job = conn.execute(
+            "SELECT * FROM content_sync_jobs WHERE id=? AND owner_id=?",
+            (job_id, owner_id),
+        ).fetchone()
+        if not job:
+            return jsonify({"code": 404, "msg": "任务不存在", "data": None}), 404
+        data = dict(job)
+    return jsonify({"code": 200, "msg": "success", "data": data}), 200
+
+
+@app.route("/content/works", methods=["GET"])
+@login_required
+def content_works_list():
+    owner_id = resolve_current_user_id()
+    account_id = request.args.get("account_id", type=int)
+    page = max(1, request.args.get("page", default=1, type=int))
+    page_size = min(50, max(1, request.args.get("page_size", default=20, type=int)))
+    offset = (page - 1) * page_size
+
+    if account_id:
+        count_sql = (
+            "SELECT COUNT(*) AS c FROM content_works "
+            "WHERE owner_id=? AND platform='douyin' AND account_id=?"
+        )
+        count_params = (owner_id, account_id)
+        list_sql = """
+            SELECT w.*, u.userName AS account_name
+            FROM content_works w
+            LEFT JOIN user_info u ON u.id = w.account_id
+            WHERE w.owner_id=? AND w.platform='douyin' AND w.account_id=?
+            ORDER BY w.publish_time DESC, w.id DESC
+            LIMIT ? OFFSET ?
+        """
+        list_params = (owner_id, account_id, page_size, offset)
+    else:
+        count_sql = (
+            "SELECT COUNT(*) AS c FROM content_works "
+            "WHERE owner_id=? AND platform='douyin'"
+        )
+        count_params = (owner_id,)
+        list_sql = """
+            SELECT w.*, u.userName AS account_name
+            FROM content_works w
+            LEFT JOIN user_info u ON u.id = w.account_id
+            WHERE w.owner_id=? AND w.platform='douyin'
+            ORDER BY w.publish_time DESC, w.id DESC
+            LIMIT ? OFFSET ?
+        """
+        list_params = (owner_id, page_size, offset)
+
+    with sqlite3.connect(Path(BASE_DIR / "db" / "database.db")) as conn:
+        conn.row_factory = sqlite3.Row
+        total = conn.execute(count_sql, count_params).fetchone()["c"]
+        rows = conn.execute(list_sql, list_params).fetchall()
+
+    items = []
+    for r in rows:
+        d = dict(r)
+        for key in ("raw_metrics_json", "raw_item_json"):
+            if d.get(key):
+                try:
+                    d[key.replace("_json", "")] = json.loads(d[key])
+                except Exception:
+                    d[key.replace("_json", "")] = {}
+        items.append(d)
+
+    return jsonify({
+        "code": 200,
+        "msg": "success",
+        "data": {"list": items, "total": total, "page": page, "page_size": page_size},
+    }), 200
 
 
 # 包装函数：在线程中运行异步函数
