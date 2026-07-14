@@ -1,0 +1,39 @@
+{
+  "status_code": 0,
+  "aweme_list": [
+    {
+      "aweme_id": "7123456789012345678",
+      "desc": "示例作品标题A",
+      "create_time": 1720000000,
+      "share_url": "https://www.douyin.com/video/7123456789012345678",
+      "video": {
+        "cover": { "url_list": ["https://example.com/cover-a.jpg"] }
+      },
+      "statistics": {
+        "play_count": 12000,
+        "digg_count": 345,
+        "comment_count": 12,
+        "share_count": 8,
+        "collect_count": 20
+      },
+      "status": { "private_status": 0, "audit_status": 1 }
+    },
+    {
+      "aweme_id": "7123456789012345679",
+      "desc": "示例作品标题B",
+      "create_time": 1720001000,
+      "share_url": "https://www.douyin.com/video/7123456789012345679",
+      "video": {
+        "cover": { "url_list": ["https://example.com/cover-b.jpg"] }
+      },
+      "statistics": {
+        "play_count": 0,
+        "digg_count": 0,
+        "comment_count": 0,
+        "share_count": 0,
+        "collect_count": 0
+      },
+      "status": { "private_status": 1, "audit_status": 1 }
+    }
+  ]
+}
