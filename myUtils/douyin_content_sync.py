@@ -19,8 +19,54 @@ from utils.app_auth import DB_PATH
 
 DOUYIN_TYPE = 3
 MANAGE_URL = "https://creator.douyin.com/creator-micro/content/manage"
+# Creator-center login wall may keep manage URL while showing scan/login UI.
+LOGIN_WALL_MARKERS = (
+    "扫码登录",
+    "登录创作者中心",
+    "手机号登录",
+    "请使用抖音APP扫码",
+)
+# Clear works-list keys: empty list still counts as a real API hit.
+_WORKS_LIST_KEYS = (
+    "aweme_list",
+    "item_list",
+    "post_list",
+    "works",
+    "list",
+)
 _sync_locks: dict[int, threading.Lock] = {}
 _locks_guard = threading.Lock()
+
+
+def _looks_like_login_wall(url: str, page_text: str = "", page_title: str = "") -> bool:
+    """True when manage flow lands on login URL or in-page login wall."""
+    url_l = (url or "").lower()
+    if "creator.douyin.com" in url_l and "/login" in url_l:
+        return True
+    haystack = f"{page_title or ''}\n{page_text or ''}"
+    return any(marker in haystack for marker in LOGIN_WALL_MARKERS)
+
+
+def _payload_has_works_list_key(payload: Any) -> bool:
+    """True if payload exposes a dedicated works-list key (possibly empty)."""
+    if isinstance(payload, list):
+        return True
+    if not isinstance(payload, dict):
+        return False
+    for key in _WORKS_LIST_KEYS:
+        if key in payload and isinstance(payload[key], list):
+            return True
+    data = payload.get("data")
+    if isinstance(data, (dict, list)):
+        return _payload_has_works_list_key(data)
+    return False
+
+
+def _should_count_as_api_hit(payload: Any, extracted_items: list) -> bool:
+    """Avoid treating unrelated whitelist JSON as empty-success."""
+    if extracted_items:
+        return True
+    return _payload_has_works_list_key(payload)
 
 
 def _account_lock(account_id: int) -> threading.Lock:
@@ -149,9 +195,9 @@ async def _capture_works(cookie_path: str, limit: int) -> tuple[list[dict], bool
                 if "json" not in ctype and "javascript" not in ctype:
                     return
                 data = await resp.json()
-                # Matched works-list URL + parsed JSON ⇒ API hit (even if list empty).
-                hit_api = True
                 items = extract_items_from_payload(data)
+                if _should_count_as_api_hit(data, items):
+                    hit_api = True
                 for it in items:
                     mapped = map_douyin_item(it)
                     if mapped:
@@ -170,10 +216,21 @@ async def _capture_works(cookie_path: str, limit: int) -> tuple[list[dict], bool
         await page.wait_for_timeout(3000)
 
         final_url = page.url or ""
+        page_title = ""
+        page_text = ""
+        try:
+            page_title = await page.title()
+        except Exception:
+            pass
+        try:
+            page_text = await page.inner_text("body")
+        except Exception:
+            pass
+        login_wall = _looks_like_login_wall(final_url, page_text[:8000], page_title)
         await context.close()
         await browser.close()
 
-    if "/login" in final_url and "creator.douyin.com" in final_url:
+    if login_wall:
         raise RuntimeError("COOKIE_EXPIRED")
 
     return _dedupe_limit(captured, limit), hit_api
