@@ -89,6 +89,12 @@ def init_auth_schema() -> None:
                 conn.execute("ALTER TABLE user_info ADD COLUMN owner_id INTEGER")
                 conn.execute("UPDATE user_info SET owner_id = 1 WHERE owner_id IS NULL")
 
+        user_info_cols = _table_columns(conn, "user_info")
+        if "profile_dir" not in user_info_cols:
+            conn.execute("ALTER TABLE user_info ADD COLUMN profile_dir TEXT")
+        if "profile_bound_at" not in user_info_cols:
+            conn.execute("ALTER TABLE user_info ADD COLUMN profile_bound_at TEXT")
+
         if not _table_exists(conn, "file_records"):
             conn.execute(
                 """

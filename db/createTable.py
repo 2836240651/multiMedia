@@ -1,42 +1,46 @@
 import sqlite3
-import json
 import os
 
 # 数据库文件路径（如果不存在会自动创建）
 db_file = './database.db'
 
-# 如果数据库已存在，则删除旧的表（可选）
-# if os.path.exists(db_file):
-#     os.remove(db_file)
-
-# 连接到SQLite数据库（如果文件不存在则会自动创建）
 conn = sqlite3.connect(db_file)
 cursor = conn.cursor()
 
-# 创建账号记录表
+cursor.execute('''
+CREATE TABLE IF NOT EXISTS sys_users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    username TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+)
+''')
+
+# 创建平台账号记录表
 cursor.execute('''
 CREATE TABLE IF NOT EXISTS user_info (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     type INTEGER NOT NULL,
-    filePath TEXT NOT NULL,  -- 存储文件路径
+    filePath TEXT NOT NULL,
     userName TEXT NOT NULL,
-    status INTEGER DEFAULT 0
+    status INTEGER DEFAULT 0,
+    owner_id INTEGER,
+    profile_dir TEXT,
+    profile_bound_at TEXT
 )
 ''')
 
 # 创建文件记录表
 cursor.execute('''CREATE TABLE IF NOT EXISTS file_records (
-    id INTEGER PRIMARY KEY AUTOINCREMENT, -- 唯一标识每条记录
-    filename TEXT NOT NULL,               -- 文件名
-    filesize REAL,                     -- 文件大小（单位：MB）
-    upload_time DATETIME DEFAULT CURRENT_TIMESTAMP, -- 上传时间，默认当前时间
-    file_path TEXT                        -- 文件路径
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    filename TEXT NOT NULL,
+    filesize REAL,
+    upload_time DATETIME DEFAULT CURRENT_TIMESTAMP,
+    file_path TEXT,
+    owner_id INTEGER
 )
 ''')
 
-
-# 提交更改
 conn.commit()
 print("✅ 表创建成功")
-# 关闭连接
 conn.close()
