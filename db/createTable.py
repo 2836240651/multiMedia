@@ -7,16 +7,7 @@ db_file = './database.db'
 conn = sqlite3.connect(db_file)
 cursor = conn.cursor()
 
-cursor.execute('''
-CREATE TABLE IF NOT EXISTS sys_users (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    username TEXT NOT NULL UNIQUE,
-    password_hash TEXT NOT NULL,
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
-)
-''')
-
-# 创建平台账号记录表
+# 创建账号记录表
 cursor.execute('''
 CREATE TABLE IF NOT EXISTS user_info (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -24,7 +15,6 @@ CREATE TABLE IF NOT EXISTS user_info (
     filePath TEXT NOT NULL,
     userName TEXT NOT NULL,
     status INTEGER DEFAULT 0,
-    owner_id INTEGER,
     profile_dir TEXT,
     profile_bound_at TEXT
 )
@@ -36,11 +26,10 @@ cursor.execute('''CREATE TABLE IF NOT EXISTS file_records (
     filename TEXT NOT NULL,
     filesize REAL,
     upload_time DATETIME DEFAULT CURRENT_TIMESTAMP,
-    file_path TEXT,
-    owner_id INTEGER
+    file_path TEXT
 )
 ''')
 
 conn.commit()
-print("✅ 表创建成功")
+print("表创建成功")
 conn.close()
