@@ -7,7 +7,7 @@
 
 - [ ] `python scripts/build_portable_agent.py` 成功产出 `artifacts/automedia-login-agent.zip`
 - [ ] staging smoke：`runtime/python/python.exe -c "import patchright; from uploader.tk_uploader.main_chrome import TiktokVideo"`
-- [ ] 上传 GitHub Release，asset 名 `automedia-login-agent.zip`
+- [ ] 上传 GitHub Release，asset 名 `automedia-login-agent.zip`（仓库：`2836240651/juhepingtaifabumeiti`）
 - [ ] 人工打开 `https://github.com/<org>/<repo>/releases/latest/download/automedia-login-agent.zip` 可下载
 - [ ] **此后**再配置 `LOGIN_AGENT_DOWNLOAD_URL`（conf 或环境变量）
 

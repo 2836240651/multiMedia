@@ -1,0 +1,27 @@
+services:
+  app:
+    build:
+      context: ../../
+      dockerfile: deploy/automedia/Dockerfile
+      args:
+        VITE_API_BASE_URL: /api
+        VITE_PUBLIC_BASE: /
+    container_name: automedia-social-auto-upload
+    restart: unless-stopped
+    entrypoint: ["/app/docker-entrypoint.sh"]
+    command: ["python", "sau_backend.py"]
+    environment:
+      TZ: Asia/Shanghai
+      DISPLAY: ":99"
+      LOCAL_CHROME_HEADLESS: "true"
+      DEBUG_MODE: "false"
+      SAU_SECRET_KEY: "${SAU_SECRET_KEY}"
+      PLAYWRIGHT_BROWSERS_PATH: /opt/playwright
+      LOGIN_AGENT_DOWNLOAD_URL: "${LOGIN_AGENT_DOWNLOAD_URL:-https://github.com/2836240651/juhepingtaifabumeiti/releases/latest/download/automedia-login-agent.zip}"
+    ports:
+      - "127.0.0.1:${AUTOMEDIA_BACKEND_PORT:-18302}:5409"
+    volumes:
+      - ../../../deploy/data/db:/app/db
+      - ../../../deploy/data/videoFile:/app/videoFile
+      - ../../../deploy/data/cookiesFile:/app/cookiesFile
+      - ../../../deploy/data/logs:/app/logs
