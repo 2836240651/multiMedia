@@ -11,6 +11,8 @@ __pycache__/
 build/
 develop-eggs/
 dist/
+artifacts/
+.runtime-cache/
 downloads/
 eggs/
 .eggs/
@@ -189,3 +191,4 @@ uploadFile
 videoFile
 
 /uploader/bilibili_uploader/qrcode.png
+.login-agent.local.env
